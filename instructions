@@ -1,0 +1,50 @@
+# POS System Project Instructions (Ice Cream Agency Edition)
+
+## 1. Project Overview
+A lightweight, browser-based Point of Sale (POS) system designed for an **Ice Cream Agency**. The system handles Wholesale operations (supplying to other shops/vendors) and Retail sales (selling to walk-in customers). It tracks both self-manufactured ice cream batches and products sourced from external vendors.
+
+---
+
+## 2. Business Requirements (Functional)
+
+### A. Inventory Management
+* **Product Categorization:** Mark items as "In-house Manufactured" or "Vendor Sourced".
+* **Batch & Expiry Tracking:** Since it's an Ice Cream Agency, tracking expiry dates and batch numbers for each flavor is mandatory.
+* **Dual Pricing:** Every product must have a **Retail Price** (for single units/scoops) and a **Wholesale Price** (for bulk tubs/crates).
+* **Stock Control:** Real-time stock updates. Ability to add stock manually when a new production batch is completed.
+
+### B. Sales & Billing
+* **Customer Mode:** Switch between "Retail Customer" and "Wholesale Agency/Client".
+* **Price Automation:** The system must automatically fetch the Wholesale or Retail price based on the selected mode.
+* **Billing:** Generate simple, clean receipts optimized for thermal printers or standard A4/A5.
+* **Payment Methods:** Track if the sale was via Cash, Card, or Credit (for wholesale clients).
+
+### C. Supplier & Vendor Management
+* **Supplier Records:** Maintain a list of vendors who provide raw materials or pre-packaged ice cream products.
+* **Purchase History:** Record the cost price from vendors to calculate profit margins accurately.
+
+### D. Reporting
+* **Daily Sales:** Total revenue and profit for the day.
+* **Inventory Alerts:** Show "Low Stock" warnings and "Near Expiry" alerts for ice cream batches.
+
+---
+
+## 3. Technical Requirements (The Stack)
+
+* **Frontend:** HTML5 & Tailwind CSS (for a modern, responsive Agency UI).
+* **Logic:** Vanilla JavaScript (ES6+).
+* **Database:** **Dexie.js** (A wrapper for IndexedDB to store all agency data locally in the browser safely).
+* **Icons:** Lucide Icons or Heroicons.
+
+---
+
+## 4. Database Schema (Dexie.js Structure)
+
+```javascript
+const db = new Dexie("IceCreamAgencyDB");
+db.version(1).stores({
+  products: '++id, name, flavor, type, retailPrice, wholesalePrice, stock, expiryDate',
+  sales: '++id, date, customerType, totalAmount, paymentStatus',
+  vendors: '++id, name, contactInfo',
+  production: '++id, productId, quantity, batchDate'
+});

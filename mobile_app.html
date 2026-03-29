@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="si">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ෆ්‍රොස්ට්බයිට් ඒජන්සි - POS</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: '#ec4899', // Pink-500
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Dexie.js -->
+    <script src="https://unpkg.com/dexie/dist/dexie.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- PWA Manifest & App Config -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#ec4899">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <!-- Auto-Scaling System (Responsive to Screen Size) -->
+    <script>
+        function autoScaleSystem() {
+            // Base resolution 1536x864 (a bit smaller than 1080p for good default sizing)
+            let scale = Math.min(window.innerWidth / 1536, window.innerHeight / 864);
+
+            // Limit the scale so it doesn't get ridiculously large or unusably small
+            if (scale > 1.1) scale = 1.1;
+            if (scale < 0.75) scale = 0.75;
+
+            // Apply scale to root font-size (Tailwind relies on this for all rem-based classes: sizing, spacing, fonts)
+            document.documentElement.style.fontSize = (scale * 16) + 'px';
+        }
+        window.addEventListener('resize', autoScaleSystem);
+        window.addEventListener('DOMContentLoaded', autoScaleSystem);
+        autoScaleSystem(); // Run immediately
+    </script>
+</head>
+
+<body
+    class="bg-gray-50 text-gray-800 h-screen flex flex-col font-sans overflow-hidden selection:bg-pink-100 selection:text-pink-900">
+
+    <!-- Navbar -->
+    <header class="bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] z-20 flex-shrink-0">
+        <div class="px-6 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div
+                    class="bg-gradient-to-br from-pink-100 to-rose-100 p-2 rounded-xl text-pink-600 shadow-sm border border-pink-50">
+                    <i data-lucide="ice-cream-2" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1
+                        class="text-2xl font-black bg-clip-text text-transparent bg-gradient-to-r from-pink-600 to-rose-400">
+                        ෆ්‍රොස්ට්බයිට් ඒජන්සි</h1>
+                    <p class="text-[13px] uppercase tracking-wider text-gray-500 font-bold">විකුණුම් පද්ධතිය (POS)
+                    </p>
+                </div>
+            </div>
+
+            <nav class="flex gap-1.5 p-1 bg-gray-100/80 rounded-xl border border-gray-200/60 hidden md:flex">
+                <button
+                    class="nav-btn active px-3 py-2 rounded-lg transition-all text-[15px] font-extrabold flex items-center gap-2"
+                    data-target="pos-view">
+                    <i data-lucide="calculator" class="w-4 h-4"></i> විකුණුම් (POS)
+                </button>
+                <button
+                    class="nav-btn px-3 py-2 rounded-lg transition-all text-[15px] font-extrabold flex items-center gap-2 text-gray-600 hover:text-gray-900"
+                    data-target="inventory-view">
+                    <i data-lucide="package" class="w-4 h-4"></i> තොග (Inventory)
+                </button>
+                <button
+                    class="nav-btn px-3 py-2 rounded-lg transition-all text-[15px] font-extrabold flex items-center gap-2 text-gray-600 hover:text-gray-900"
+                    data-target="stores-view">
+                    <i data-lucide="store" class="w-4 h-4"></i> වෙළඳසැල්
+                </button>
+                <button
+                    class="nav-btn px-3 py-2 rounded-lg transition-all text-[15px] font-extrabold flex items-center gap-2 text-gray-600 hover:text-gray-900"
+                    data-target="vendors-view">
+                    <i data-lucide="truck" class="w-4 h-4"></i> සමාගම්
+                </button>
+                <button
+                    class="nav-btn px-3 py-2 rounded-lg transition-all text-[15px] font-extrabold flex items-center gap-2 text-gray-600 hover:text-gray-900"
+                    data-target="reports-view">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i> වාර්තා
+                </button>
+            </nav>
+
+            <div class="flex items-center gap-4">
+                <div class="text-right hidden sm:block">
+                    <div id="current-time" class="text-sm font-medium text-gray-800">10:00 AM</div>
+                    <div id="current-date" class="text-xs text-gray-500">Oct 24, 2024</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Bottom Mobile Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-[100] flex justify-between items-center px-1 pt-2 pb-safe shadow-[0_-5px_10px_rgba(0,0,0,0.05)] text-[11px] font-extrabold md:hidden">
+        <button class="nav-btn active flex-1 flex flex-col items-center gap-1 text-gray-500 py-1 transition-all" data-target="pos-view">
+            <i data-lucide="calculator" class="w-5 h-5"></i> POS
+        </button>
+        <button class="nav-btn flex-1 flex flex-col items-center gap-1 text-gray-500 py-1 transition-all" data-target="inventory-view">
+            <i data-lucide="package" class="w-5 h-5"></i> තොග
+        </button>
+        <button class="nav-btn flex-1 flex flex-col items-center gap-1 text-gray-500 py-1 transition-all" data-target="stores-view">
+            <i data-lucide="store" class="w-5 h-5"></i> කඩ
+        </button>
+        <button class="nav-btn flex-1 flex flex-col items-center gap-1 text-gray-500 py-1 transition-all" data-target="vendors-view">
+            <i data-lucide="truck" class="w-5 h-5"></i> සමාගම්
+        </button>
+        <button class="nav-btn flex-1 flex flex-col items-center gap-1 text-gray-500 py-1 transition-all" data-target="reports-view">
+            <i data-lucide="bar-chart-3" class="w-5 h-5"></i> වාර්තා
+        </button>
+    </nav>
+    <style>
+        /* Mobile Navbar safe area */
+        .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 8px); }
+        /* Active nav-btn stylings for mobile */
+        .nav-btn.active.md\\:hidden { color: #db2777; }
+        .nav-btn.active .lucide { color: #ec4899; }
+    </style>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 relative overflow-hidden flex bg-gray-50/50 pb-16 md:pb-0">
+
+        <!-- ==================== POS VIEW ==================== -->
+        <section id="pos-view"
+            class="view-section active absolute inset-0 w-full flex flex-col lg:flex-row overflow-hidden bg-gray-50/30">
+
+            <!-- Products Grid Section -->
+            <div
+                class="w-full h-[50vh] lg:h-full lg:w-[40%] xl:w-[45%] flex flex-col p-2 sm:p-4 min-h-0 overflow-hidden relative z-10 shrink-0 border-r-0 lg:border-r border-b lg:border-b-0 border-gray-200 bg-white lg:shadow-sm">
+                <!-- Header & Search -->
+                <div class="flex flex-col sm:flex-row justify-between items-center mb-5 gap-3">
+                    <div class="relative w-full sm:flex-1">
+                        <i data-lucide="search" class="absolute left-3.5 top-3 w-5 h-5 text-gray-400"></i>
+                        <input type="text" id="pos-search" placeholder="නිෂ්පාදන සොයන්න..."
+                            class="w-full pl-11 pr-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pink-500/50 focus:border-pink-500 shadow-sm transition-all text-[15px] font-black placeholder:text-gray-500">
+                    </div>
+                    <select id="pos-filter"
+                        class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-pink-500/50 text-[15px] font-black text-gray-900 shadow-sm cursor-pointer">
+                        <option value="All">සියල්ල</option>
+                        <option value="අපගේ නිෂ්පාදන">අපගේ නිෂ්පාදන</option>
+                        <option value="බාහිර සමාගම් නිෂ්පාදන (Discount)">බාහිර සමාගම් නිෂ්පාදන</option>
+                    </select>
+                </div>
+
+                <!-- Products Grid -->
+                <div class="flex-1 overflow-y-auto pr-2 custom-scrollbar -mr-2 pb-8">
+                    <div id="pos-product-grid"
+                        class="grid grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+                        <!-- JS Items -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cart Section -->
+            <div
+                class="w-full flex-1 bg-white flex flex-col z-20 relative lg:h-full min-h-0 lg:shadow-[-10px_0_30px_rgba(0,0,0,0.02)] overflow-hidden">
+                <!-- Cart Header -->
+                <div
+                    class="p-4 lg:p-5 border-b border-gray-100 bg-white shrink-0 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 z-20">
+                    <div class="flex items-center gap-3">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-pink-100 flex justify-center items-center text-pink-600 shadow-sm border border-pink-200">
+                            <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-bold text-gray-900 leading-tight flex items-center gap-2">
+                                නව බිල්පත
+                                <span
+                                    class="text-xs font-bold bg-pink-100 text-pink-700 px-2 py-1 rounded border border-pink-200"
+                                    id="cart-item-count">0</span>
+                            </h2>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 w-full sm:w-auto">
+                        <label class="relative inline-flex items-center cursor-pointer"
+                            title="බිලේ 'Dealer Margin' පණිවිඩය සඟවන්න">
+                            <input type="checkbox" id="hide-discount-msg-toggle" class="sr-only peer">
+                            <div
+                                class="w-7 h-4 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-pink-500">
+                            </div>
+                            <span class="ml-2 text-[11px] uppercase font-bold text-gray-500">Hide Message</span>
+                        </label>
+                        <!-- Customer Type Toggle -->
+                        <div
+                            class="flex p-1 bg-gray-100 rounded-lg border border-gray-200 relative flex-1 sm:flex-none">
+                            <div id="mode-slider"
+                                class="absolute top-1 bottom-1 w-[calc(50%-4px)] bg-white rounded shadow-sm border border-gray-200 transition-all duration-300 left-[calc(50%+2px)]">
+                            </div>
+                            <button id="mode-retail"
+                                class="flex-1 sm:w-28 py-1.5 rounded text-[14px] font-extrabold text-gray-600 relative z-10"
+                                onclick="setCustomerMode('Retail')">සිල්ලර</button>
+                            <button id="mode-wholesale"
+                                class="flex-1 sm:w-28 py-1.5 rounded text-[14px] font-black text-pink-700 relative z-10"
+                                onclick="setCustomerMode('Wholesale')">තොග</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cart Items Table -->
+                <div class="flex-1 overflow-y-auto bg-gray-50/50 min-h-[150px] relative custom-scrollbar">
+                    <table class="w-full text-left border-collapse">
+                        <thead
+                            class="bg-white border-b border-gray-200 sticky top-0 z-10 text-[13px] text-gray-500 font-black uppercase shadow-sm tracking-wider">
+                            <tr>
+                                <th class="py-3 px-5">භාණ්ඩය (Item)</th>
+                                <th class="py-3 px-3 text-right">මිල (Rate)</th>
+                                <th class="py-3 px-4 text-center">ප්‍රමාණය (Qty)</th>
+                                <th class="py-3 px-5 text-right">එකතුව (Amount)</th>
+                                <th class="py-3 px-3 text-center w-12"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="cart-items" class="divide-y divide-gray-100 text-sm font-medium bg-white">
+                            <!-- Items go here -->
+                        </tbody>
+                    </table>
+
+                    <!-- Empty Cart State -->
+                    <div id="empty-cart-state"
+                        class="absolute inset-0 flex flex-col items-center justify-center text-center px-4 bg-gray-50/80 z-20 transition-all">
+                        <div
+                            class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-gray-300 shadow-inner">
+                            <i data-lucide="shopping-bag" class="w-10 h-10"></i>
+                        </div>
+                        <p class="text-gray-600 font-extrabold text-[15px]">ඇණවුම් කිසිවක් නැත</p>
+                        <p class="text-gray-500 text-[13px] mt-1 font-bold">ඇණවුමට එකතු කිරීමට වම් පසින් නිෂ්පාදනයක්
+                            තෝරන්න.</p>
+                    </div>
+                </div>
+
+                <!-- Cart Footer / Dashboard -->
+                <div
+                    class="bg-white border-t border-gray-200 shadow-[0_-15px_40px_rgba(0,0,0,0.04)] shrink-0 z-10 flex flex-col relative">
+                    <div class="h-1 w-full bg-gradient-to-r from-pink-400 to-rose-500"></div>
+
+                    <div class="p-4 lg:p-6 lg:pb-5 flex flex-col gap-5">
+                        <div class="grid grid-cols-12 gap-4 lg:gap-6">
+
+                            <!-- Middle: Customer & Split Payments -->
+                            <div class="col-span-12 xl:col-span-7 flex flex-col gap-4">
+                                <!-- Customer Select -->
+                                <div class="relative group">
+                                    <label
+                                        class="block text-[11px] uppercase font-black text-gray-500 mb-1.5 ml-1 drop-shadow-sm">ගනුදෙනුකරු
+                                        / වෙළඳසැල (Customer)</label>
+                                    <div class="relative">
+                                        <div
+                                            class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                                            <i data-lucide="user" class="w-4 h-4"></i></div>
+                                        <input type="text" id="pos-customer-name" list="dealers-list"
+                                            placeholder="වෙළඳසැලේ නම / දුරකථන අංකය..."
+                                            class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[14px] font-black text-gray-900 outline-none focus:bg-white focus:ring-2 focus:ring-pink-500/30 transition-all shadow-inner placeholder:text-gray-400">
+                                        <datalist id="dealers-list"></datalist>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3 mt-1">
+                                    <div class="relative group">
+                                        <label
+                                            class="block text-[11px] uppercase font-black text-gray-500 mb-1 ml-1 drop-shadow-sm">මුදල්
+                                            (Cash)</label>
+                                        <div
+                                            class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-green-500 top-5">
+                                            <i data-lucide="banknote" class="w-4 h-4"></i></div>
+                                        <input type="number" id="pay-cash" placeholder="0.00"
+                                            class="w-full pl-8 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-[15px] font-black text-gray-900 outline-none focus:bg-white focus:border-green-400 focus:ring-2 focus:ring-green-400/20 transition-all">
+                                    </div>
+                                    <div class="relative group">
+                                        <label
+                                            class="block text-[11px] uppercase font-black text-gray-500 mb-1 ml-1 drop-shadow-sm">කාඩ්
+                                            පත් (Card)</label>
+                                        <div
+                                            class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-blue-500 top-5">
+                                            <i data-lucide="credit-card" class="w-4 h-4"></i></div>
+                                        <input type="number" id="pay-card" placeholder="0.00"
+                                            class="w-full pl-8 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-[15px] font-black text-gray-900 outline-none focus:bg-white focus:border-blue-400 focus:ring-2 focus:ring-blue-400/20 transition-all">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Right: Totals -->
+                            <div
+                                class="col-span-12 xl:col-span-5 flex flex-col gap-3 justify-between border-l-0 xl:border-l xl:border-dashed border-gray-200 xl:pl-6">
+                                <div class="relative group">
+                                    <div class="flex justify-between items-center mb-1">
+                                        <label class="block text-[11px] uppercase font-black text-pink-500 ml-1">අමතර
+                                            වට්ටම් (Discount)</label>
+                                    </div>
+                                    <div class="relative">
+                                        <div
+                                            class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-pink-400 font-bold text-xs">
+                                            Rs</div>
+                                        <input type="number" id="cart-discount" value="0" min="0"
+                                            class="w-full pl-9 pr-3 py-2 bg-pink-50/50 border border-pink-100 rounded-lg text-[15px] font-black text-pink-700 outline-none focus:bg-white focus:ring-2 focus:ring-pink-500/30 transition-all text-right shadow-inner">
+                                    </div>
+                                </div>
+
+                                <div class="flex justify-between w-full text-[15px] font-extrabold text-gray-600">
+                                    <span>උප එකතුව:</span>
+                                    <span id="cart-subtotal">Rs 0.00</span>
+                                </div>
+                                <div
+                                    class="flex justify-between w-full text-[26px] font-black text-gray-900 border-t border-gray-200 pt-2 shadow-[0_1px_0_white_inset]">
+                                    <span>එකතුව:</span>
+                                    <span id="cart-total" class="text-pink-600 tracking-tight drop-shadow-sm">Rs 0.00</span>
+                                </div>
+
+                                <!-- Due/Change Mini box -->
+                                <div
+                                    class="flex items-center justify-between px-3 py-2 bg-gray-800 rounded-lg shadow-sm border border-gray-700 mt-1">
+                                    <div class="flex items-center gap-2 text-gray-300">
+                                        <span class="text-[11px] font-black uppercase tracking-wider text-gray-200">ඉතිරිය / ණය
+                                            (Due)</span>
+                                    </div>
+                                    <input type="number" id="pay-credit" placeholder="0.00" readonly
+                                        class="w-24 text-right bg-transparent border-none font-black text-white text-[16px] outline-none px-0 py-0 pb-0 shadow-none pointer-events-none drop-shadow-sm">
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="grid grid-cols-4 gap-3">
+                            <button id="clear-cart-btn"
+                                class="col-span-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl font-extrabold text-[14px] py-3.5 transition-all flex flex-col items-center justify-center gap-1 shadow-sm disabled:opacity-50">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i> මකන්න
+                            </button>
+                            <button id="checkout-btn"
+                                class="col-span-3 bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white rounded-xl font-black text-[16px] py-3.5 transition-all shadow-lg shadow-pink-500/30 flex justify-center items-center gap-2 active:scale-[0.98] disabled:opacity-50 disabled:grayscale tracking-wide">
+                                <i data-lucide="printer" class="w-5 h-5"></i> මුද්‍රණය කර බිල්පත නිකුත් කරන්න
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ==================== INVENTORY VIEW ==================== -->
+        <section id="inventory-view"
+            class="view-section hidden absolute inset-0 w-full h-full overflow-y-auto bg-gray-50/50 p-8 custom-scrollbar">
+            <!-- Existing Inventory code... -->
+            <div class="max-w-7xl mx-auto">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-900">තොග සහ මිල කළමනාකරණය</h2>
+                        <p class="text-gray-500 text-sm mt-1 mb-3">සමාගමේ මිල (Cost), විකුණුම් මිල ගණන් සහ තොග ඉතිහාසය
+                            පාලනය කිරීම</p>
+
+                        <!-- Auto Delete Toggle -->
+                        <label
+                            class="inline-flex items-center cursor-pointer max-w-max bg-red-50/50 hover:bg-red-50 px-3 py-1.5 rounded-lg border border-red-100 transition-colors">
+                            <input type="checkbox" id="auto-delete-toggle" class="sr-only peer">
+                            <div
+                                class="relative w-9 h-5 bg-gray-400 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-red-600">
+                            </div>
+                            <span class="ml-3 text-xs font-bold text-red-700">කල් ඉකුත් වූ ද්‍රව්‍ය ඉබේ මකා දැමීම (Auto
+                                Delete)</span>
+                        </label>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-3 flex-wrap justify-end">
+                        <button onclick="seedDatabase()"
+                            class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm flex items-center gap-2 transition-colors border border-indigo-200">
+                            <i data-lucide="database-zap" class="w-4 h-4"></i> ලංකාවේ අයිස්ක්‍රීම් වර්ග (Auto-Add)
+                        </button>
+                        <button onclick="openDeletedProductsModal()"
+                            class="bg-white hover:bg-gray-50 text-gray-700 px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm flex items-center gap-2 transition-colors border border-gray-300">
+                            <i data-lucide="archive-restore" class="w-4 h-4"></i> මැකී ගිය දේවල් (Archive)
+                        </button>
+                        <button onclick="openProductModal()"
+                            class="bg-pink-600 hover:bg-pink-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm flex items-center gap-2 transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i> නව නිෂ්පාදනයක් එක් කරන්න
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-t-xl border border-gray-200 border-b-0 flex gap-4">
+                    <div class="relative flex-1 max-w-sm">
+                        <i data-lucide="search" class="absolute left-3 top-2.5 w-4 h-4 text-gray-400"></i>
+                        <input type="text" id="inventory-search" placeholder="නිෂ්පාදන සොයන්න..."
+                            class="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:ring-2 focus:ring-pink-500/50 focus:border-pink-500 outline-none">
+                    </div>
+                </div>
+
+                <div
+                    class="bg-white rounded-b-xl shadow-[0_1px_3px_rgba(0,0,0,0.02)] border border-gray-200 overflow-x-auto relative min-h-[400px]">
+                    <table class="w-full text-left whitespace-nowrap">
+                        <thead class="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider">
+                                    නිෂ්පාදන තොරතුරු</th>
+                                <th
+                                    class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider text-right">
+                                    සමාගමේ මිල (Cost)</th>
+                                <th
+                                    class="px-6 py-4 text-[13px] font-black text-indigo-600 uppercase tracking-wider text-right bg-indigo-50/30">
+                                    තොග මිල (Dealer)</th>
+                                <th
+                                    class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider text-right">
+                                    සිල්ලර යෝජිත මිල</th>
+                                <th
+                                    class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider text-center">
+                                    තොග ප්‍රමාණය</th>
+                                <th class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider">කල්
+                                    ඉකුත්වීමේ තත්වය</th>
+                                <th
+                                    class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider text-right">
+                                    ක්‍රියා</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-table-body" class="divide-y divide-gray-100 text-[15px]">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== STORES (DEALERS) VIEW ==================== -->
+        <section id="stores-view"
+            class="view-section hidden absolute inset-0 w-full h-full overflow-y-auto bg-gray-50/50 p-8 custom-scrollbar">
+            <div class="max-w-5xl mx-auto">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+                    <div>
+                        <h2 class="text-2xl font-black text-gray-900 flex items-center gap-2">
+                            <i data-lucide="store" class="w-6 h-6 text-pink-500"></i> වෙළඳසැල් නාමාවලිය
+                        </h2>
+                        <p class="text-gray-500 text-[15px] font-bold mt-1">ඔබේ භාණ්ඩ ලබාගන්නා වෙළඳසැල්/ගනුදෙනුකරුවන් ලියාපදිංචි කිරීම
+                        </p>
+                    </div>
+                    <button onclick="openStoreModal()"
+                        class="bg-pink-600 hover:bg-pink-700 text-white px-5 py-2.5 rounded-xl text-[15px] font-black shadow-sm flex items-center gap-2 transition-colors">
+                        <i data-lucide="user-plus" class="w-4 h-4 text-white font-bold"></i> අළුත් වෙළඳසැලක් එකතු කරන්න
+                    </button>
+                </div>
+
+                <div
+                    class="bg-white rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.02)] border border-gray-200 overflow-hidden relative min-h-[300px]">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider">
+                                    වෙළඳසැලේ නම</th>
+                                <th class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider">මිලදී
+                                    ගන්නා ප්‍රදේශය / ලිපිනය</th>
+                                <th class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider">
+                                    දුරකථන අංකය</th>
+                                <th
+                                    class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider text-right">
+                                    ක්‍රියා</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stores-table-body" class="divide-y divide-gray-100 text-[15px] font-medium">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VENDORS VIEW ==================== -->
+        <section id="vendors-view"
+            class="view-section hidden absolute inset-0 w-full h-full overflow-y-auto bg-gray-50/50 p-8 custom-scrollbar">
+            <div class="max-w-5xl mx-auto">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+                    <div>
+                        <h2 class="text-2xl font-black text-gray-900">සමාගම් සහ සැපයුම්කරුවන්</h2>
+                        <p class="text-gray-500 text-[15px] font-bold mt-1">ඔබ භාණ්ඩ මිලදී ගන්නා Ice Cream සමාගම් වල තොරතුරු</p>
+                    </div>
+                    <button onclick="openVendorModal()"
+                        class="bg-gray-800 hover:bg-gray-900 text-white px-5 py-2.5 rounded-xl text-[15px] font-black shadow-sm flex items-center gap-2 transition-colors">
+                        <i data-lucide="truck" class="w-4 h-4"></i> අළුත් සමාගමක් එකතු කරන්න
+                    </button>
+                </div>
+                <div class="bg-white rounded-xl shadow border border-gray-200 overflow-hidden relative min-h-[300px]">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider">
+                                    සමාගමේ නම</th>
+                                <th class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider">
+                                    සමාගමේ දුරකථනය</th>
+                                <th class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider">
+                                    නියෝජිතයා (Rep)</th>
+                                <th
+                                    class="px-6 py-4 text-[13px] font-extrabold text-gray-600 uppercase tracking-wider text-right">
+                                    ක්‍රියා</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vendors-table-body" class="divide-y divide-gray-100 text-[15px] font-medium"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== REPORTS VIEW ==================== -->
+        <!-- existing reports UI ... -->
+        <section id="reports-view"
+            class="view-section hidden absolute inset-0 w-full h-full overflow-y-auto bg-gray-50/50 p-8 custom-scrollbar">
+            <div class="max-w-6xl mx-auto space-y-6">
+
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-900">වාර්තා සහ විශ්ලේෂණ</h2>
+                    <p class="text-gray-500 text-sm mt-1">දෛනික විකුණුම් සහ ලාභ ඇඟවීම්</p>
+                </div>
+
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex flex-col justify-center">
+                        <p class="text-[11px] font-bold text-gray-500 mb-1 flex items-center gap-1.5 uppercase"><i
+                                data-lucide="trending-up" class="w-4 h-4 text-blue-500"></i> අද මුළු විකුණුම් දැල්</p>
+                        <h3 id="report-today-sales" class="text-xl font-bold text-gray-900 truncate">Rs 0.00</h3>
+                    </div>
+
+                    <div class="bg-indigo-50/50 p-5 rounded-2xl border border-indigo-100 shadow-sm flex flex-col justify-center">
+                        <p class="text-[11px] font-bold text-indigo-500 mb-1 flex items-center gap-1.5 uppercase"><i
+                                data-lucide="coins" class="w-4 h-4"></i> අද ලාභය</p>
+                        <h3 id="report-today-profit" class="text-xl font-bold text-indigo-700 truncate">Rs 0.00</h3>
+                    </div>
+                    
+                    <div class="bg-pink-50/50 p-5 rounded-2xl border border-pink-100 shadow-sm flex flex-col justify-center">
+                        <p class="text-[11px] font-bold text-pink-500 mb-1 flex items-center gap-1.5 uppercase"><i
+                                data-lucide="receipt" class="w-4 h-4 text-pink-400"></i> අද බිල්පත් ගණන</p>
+                        <h3 id="report-today-bills" class="text-xl font-bold text-pink-700 truncate">0</h3>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex flex-col justify-center">
+                        <p class="text-[11px] font-bold text-orange-500 mb-1 flex items-center gap-1.5 uppercase"><i
+                                data-lucide="alert-triangle" class="w-4 h-4"></i> තොග අඩු ද්‍රව්‍ය</p>
+                        <h3 id="report-low-stock" class="text-xl font-bold text-gray-900 truncate">0</h3>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex flex-col justify-center">
+                        <p class="text-[11px] font-bold text-red-500 mb-1 flex items-center gap-1.5 uppercase"><i
+                                data-lucide="calendar-off" class="w-4 h-4"></i> කල් ඉකුත්වීමට ආසන්න</p>
+                        <h3 id="report-near-expiry" class="text-xl font-bold text-gray-900 truncate">0</h3>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Recent Sales -->
+                    <div
+                        class="bg-white border border-gray-200 rounded-2xl shadow-sm flex flex-col h-[600px] lg:col-span-2">
+                        <div class="p-5 border-b border-gray-100 flex justify-between items-center">
+                            <h3 class="font-bold text-gray-800 flex items-center gap-2">
+                                <i data-lucide="receipt" class="w-5 h-5 text-gray-400"></i> සියලුම මෑත කාලීන බිල්පත්
+                            </h3>
+                            <button onclick="loadReports()" class="text-sm text-pink-600 hover:underline">නැවුම්
+                                කරන්න</button>
+                        </div>
+                        <div class="flex-1 overflow-y-auto p-0 custom-scrollbar">
+                            <table class="w-full text-left text-sm whitespace-nowrap">
+                                <thead class="bg-gray-50 border-b border-gray-100 sticky top-0 z-10">
+                                    <tr>
+                                        <th class="px-5 py-3 font-semibold text-gray-500">වේලාව</th>
+                                        <th class="px-5 py-3 font-semibold text-gray-500">වෙළඳසැල / නම</th>
+                                        <th class="px-5 py-3 font-semibold text-gray-500">ගෙවීම් ක්‍රමය (Cash/Card/Due)
+                                        </th>
+                                        <th class="px-5 py-3 font-semibold text-gray-500 text-right">ලාභය</th>
+                                        <th class="px-5 py-3 font-semibold text-gray-500 text-right">මුළු මුදල</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="reports-sales-body" class="divide-y divide-gray-50">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Alerts -->
+                    <div
+                        class="bg-white border border-gray-200 rounded-2xl shadow-sm flex flex-col h-[600px] lg:col-span-1">
+                        <div class="p-5 border-b border-gray-100">
+                            <h3 class="font-bold text-gray-800 flex items-center gap-2">
+                                <i data-lucide="bell-ring" class="w-5 h-5 text-gray-400"></i> තොග ඇඟවීම්
+                            </h3>
+                        </div>
+                        <div class="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar" id="reports-alerts-body">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- Quantity Add Modal -->
+    <div id="qty-modal"
+        class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-[60] hidden flex justify-center items-center opacity-0 transition-opacity duration-300">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                <h3 class="text-lg font-bold text-gray-900" id="qty-modal-title">ප්‍රමාණය ඇතුලත් කරන්න</h3>
+                <button type="button" onclick="closeQtyModal()" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-200 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <p id="qty-modal-product-name" class="text-sm font-bold text-gray-600 mb-4 text-center"></p>
+                <div class="flex items-center justify-center gap-4 mb-6">
+                    <button type="button" onclick="changeQtyModalValue(-1)" class="w-12 h-12 rounded-xl bg-gray-100 text-gray-600 flex items-center justify-center font-bold text-xl hover:bg-gray-200 active:scale-95 transition-all outline-none">-</button>
+                    <input type="number" id="qty-modal-input" value="1" min="1" class="w-24 h-12 text-center text-2xl font-black border-2 border-indigo-200 rounded-xl focus:border-indigo-500 focus:ring-0 outline-none">
+                    <button type="button" onclick="changeQtyModalValue(1)" class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-xl hover:bg-indigo-200 active:scale-95 transition-all outline-none">+</button>
+                </div>
+                <div class="flex flex-col gap-2">
+                    <button id="qty-modal-add-btn" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md active:scale-[0.98] transition-all flex justify-center items-center gap-2">
+                        <i data-lucide="shopping-cart" class="w-5 h-5"></i> බිලට එකතු කරන්න
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Modal -->
+    <div id="product-modal"
+        class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 hidden flex justify-center items-center opacity-0 transition-opacity duration-300">
+        <div
+            class="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                <h3 class="text-xl font-bold text-gray-900" id="product-modal-title">නව නිෂ්පාදනයක් එක් කරන්න</h3>
+                <button type="button" onclick="closeProductModal()"
+                    class="text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="product-form" class="p-6 space-y-5">
+                <!-- Inputs omitted for brevity, matching previous version -->
+                <input type="hidden" id="prod-id">
+                <input type="hidden" id="prod-image-data">
+
+                <div class="flex items-start gap-4 mb-4">
+                    <!-- Image Upload -->
+                    <div class="flex flex-col items-center gap-2">
+                        <div id="prod-image-preview"
+                            class="w-20 h-20 rounded-2xl flex items-center justify-center bg-gray-100 border-2 border-dashed border-gray-300 overflow-hidden text-gray-400 shrink-0 shadow-inner">
+                            <i data-lucide="image" class="w-8 h-8"></i>
+                        </div>
+                        <input type="file" id="prod-image-upload" accept="image/*" class="hidden">
+                        <label for="prod-image-upload"
+                            class="text-[10px] font-bold text-pink-600 bg-pink-50 px-3 py-1.5 rounded-lg cursor-pointer hover:bg-pink-100 border border-pink-100 transition-colors uppercase tracking-wide">
+                            පොටෝ එක
+                        </label>
+                    </div>
+
+                    <div class="flex-1 grid grid-cols-2 gap-4">
+                        <div class="col-span-2">
+                            <label
+                                class="block text-sm font-bold text-gray-700 mb-1.5 flex justify-between items-center">
+                                තීරු කේතය (Barcode) <i data-lucide="scan-line" class="w-4 h-4 text-gray-400"></i>
+                            </label>
+                            <input type="text" id="prod-barcode"
+                                class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-pink-500/50 outline-none transition-all font-mono tracking-widest"
+                                placeholder="කේතය Scan / Type කරන්න">
+                        </div>
+
+                        <div class="col-span-2">
+                            <label class="block text-sm font-bold text-gray-700 mb-1.5">නිෂ්පාදනයේ නම</label>
+                            <input type="text" id="prod-name" required
+                                class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-pink-500/50 outline-none transition-all placeholder:text-gray-400 font-medium"
+                                placeholder="උදා: Vanilla Tub 10L">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">සමාගම (Company Brand)</label>
+                        <input type="text" id="prod-company" list="companies-datalist" required
+                            class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-pink-500/50 outline-none transition-all"
+                            placeholder="සමාගමේ නම">
+                        <datalist id="companies-datalist"></datalist>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">රසය (Flavor)</label>
+                        <input type="text" id="prod-flavor" required
+                            class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-pink-500/50 outline-none transition-all">
+                    </div>
+                </div>
+
+                <div class="p-4 bg-indigo-50/50 rounded-xl border border-indigo-100 space-y-4">
+                    <h4 class="text-xs uppercase font-bold text-indigo-800 tracking-wider">මිල ගණන් සහ ලාභය</h4>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-600 mb-1 uppercase">මිලදීගන්නා මිල
+                                (Cost)</label>
+                            <input type="number" id="prod-cost" required min="0" step="0.01"
+                                class="w-full px-3 py-2 border border-indigo-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all bg-white font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-indigo-600 mb-1 uppercase">තොග විකුණුම්
+                                මිල</label>
+                            <input type="number" id="prod-wholesale" required min="0" step="0.01"
+                                class="w-full px-3 py-2 border border-indigo-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all bg-white font-bold text-indigo-700">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-500 mb-1 uppercase">සිල්ලර යෝජිත
+                                මිල</label>
+                            <input type="number" id="prod-retail" required min="0" step="0.01"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-gray-500/50 outline-none transition-all bg-white">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">ආරම්භක තොගය</label>
+                        <input type="number" id="prod-stock" required min="0"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-pink-500/50 outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">කල් ඉකුත්වීමේ දිනය</label>
+                        <input type="date" id="prod-expiry" required
+                            class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-pink-500/50 outline-none transition-all cursor-pointer">
+                    </div>
+                </div>
+
+                <div id="div-prod-update-as-new"
+                    class="hidden mt-4 p-3 bg-pink-50 border border-pink-200 rounded-xl flex items-center gap-3">
+                    <input type="checkbox" id="prod-update-as-new"
+                        class="w-4 h-4 text-pink-600 rounded border-gray-300 cursor-pointer">
+                    <label for="prod-update-as-new"
+                        class="text-[13px] font-bold text-pink-900 cursor-pointer leading-tight">පැරණි තොගය වෙනස් නොකර
+                        අලුත් එක "Product Update" එකක් විදිහට එකතු කරන්න</label>
+                </div>
+
+                <div class="pt-4 mt-6 border-t border-gray-100 flex justify-end gap-3">
+                    <button type="button" onclick="closeProductModal()"
+                        class="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-100 transition-colors border border-gray-200">අවලංගු
+                        කරන්න</button>
+                    <button type="submit"
+                        class="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-pink-600 hover:bg-pink-700 shadow-md transition-all">සුරකින්න</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Store (Dealer) Modal -->
+    <div id="store-modal"
+        class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 hidden flex justify-center items-center opacity-0 transition-opacity duration-300">
+        <div
+            class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                <h3 class="text-xl font-bold text-gray-900" id="store-modal-title">වෙළඳසැලක් එකතු කරන්න</h3>
+                <button type="button" onclick="closeStoreModal()"
+                    class="text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="store-form" class="p-6 space-y-4">
+                <input type="hidden" id="store-id">
+                <input type="hidden" id="store-image-data">
+
+                <div class="flex items-center gap-4 mb-2">
+                    <div id="store-image-preview"
+                        class="w-16 h-16 rounded-xl flex items-center justify-center bg-gray-100 border border-gray-200 overflow-hidden text-gray-400 shrink-0">
+                        <i data-lucide="image" class="w-6 h-6"></i>
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">වෙළඳසැලේ ඡායාරූපය</label>
+                        <input type="file" id="store-image-upload" accept="image/*"
+                            class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-pink-50 file:text-pink-700 hover:file:bg-pink-100 cursor-pointer">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1.5">වෙළඳසැලේ නම</label>
+                    <input type="text" id="store-name" required
+                        class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-pink-500/50 outline-none transition-all placeholder:text-gray-400"
+                        placeholder="උදා: සිරිසඳ ස්ටෝර්ස්">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1.5">ලිපිනය / ප්‍රදේශය</label>
+                    <input type="text" id="store-address"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-pink-500/50 outline-none transition-all placeholder:text-gray-400"
+                        placeholder="උදා: ගණේමුල්ල">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1.5">දුරකථන අංකය</label>
+                    <input type="text" id="store-contact"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-pink-500/50 outline-none transition-all placeholder:text-gray-400"
+                        placeholder="07...">
+                </div>
+
+                <div class="pt-4 mt-6 border-t border-gray-100 flex justify-end gap-3">
+                    <button type="button" onclick="closeStoreModal()"
+                        class="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-100 transition-colors border border-gray-200">අවලංගු
+                        කරන්න</button>
+                    <button type="submit"
+                        class="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-pink-600 hover:bg-pink-700 shadow-md transition-all">සුරකින්න</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- Vendor Modal -->
+    <div id="vendor-modal"
+        class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 hidden flex justify-center items-center opacity-0 transition-opacity duration-300">
+        <!-- Kept original layout but hidden and minimal for spacing issues. -->
+        <div
+            class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                <h3 class="text-xl font-bold text-gray-900" id="vendor-modal-title">සමාගමක් එක් කරන්න</h3>
+                <button type="button" onclick="closeVendorModal()"
+                    class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="vendor-form" class="p-6 space-y-4">
+                <input type="hidden" id="vendor-id">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1.5">සමාගමේ නම (Company Name)</label>
+                    <input type="text" id="vendor-name" required class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm outline-none transition-all placeholder:text-gray-400" placeholder="උදා: Elephant House">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1.5">සමාගමේ දුරකථන අංකය</label>
+                    <input type="text" id="vendor-phone" class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm outline-none transition-all placeholder:text-gray-400" placeholder="011...">
+                </div>
+                <div class="pt-2">
+                    <label class="block text-sm font-semibold text-gray-700 mb-1.5">නියෝජිතයාගේ නම (Rep Name)</label>
+                    <input type="text" id="vendor-rep-name" class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm outline-none transition-all placeholder:text-gray-400" placeholder="උදා: කසුන්">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1.5">නියෝජිතයාගේ දුරකථන අංකය</label>
+                    <input type="text" id="vendor-rep-phone" class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm outline-none transition-all placeholder:text-gray-400" placeholder="07...">
+                </div>
+
+                <div class="pt-4 mt-6 border-t border-gray-100 flex justify-end gap-3">
+                    <button type="button" onclick="closeVendorModal()"
+                        class="px-5 py-2.5 rounded-xl text-sm font-semibold border border-gray-200">අවලංගු
+                        කරන්න</button>
+                    <button type="submit"
+                        class="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-gray-800 hover:bg-gray-900 shadow-md">සුරකින්න</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Stock and History Modals (Omitted from edits, same as previously generated code) -->
+    <!-- Adjust Stock Modal -->
+    <div id="stock-modal"
+        class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 hidden flex justify-center items-center opacity-0 transition-opacity duration-300">
+        <div
+            class="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                <h3 class="text-lg font-bold text-gray-900">තොග වෙනස් කරන්න</h3>
+                <button type="button" onclick="closeStockModal()"
+                    class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form id="stock-form" class="p-6 space-y-5">
+                <input type="hidden" id="stock-prod-id">
+                <div class="bg-indigo-50 p-4 rounded-xl border border-indigo-100 mb-2">
+                    <p class="text-[11px] uppercase font-bold text-indigo-400">දැනට ඇති තොගය</p>
+                    <p class="text-2xl font-bold text-indigo-700 mt-1" id="current-stock-display"></p>
+                </div>
+                <div class="grid grid-cols-2 gap-2 bg-gray-100 p-1.5 rounded-xl border border-gray-200">
+                    <label class="cursor-pointer relative">
+                        <input type="radio" name="stock-action" value="add" checked class="peer sr-only">
+                        <div
+                            class="text-sm font-bold text-center py-2.5 rounded-lg peer-checked:bg-white peer-checked:shadow-sm peer-checked:text-indigo-600 text-gray-500 transition-all select-none">
+                            එකතු (+)
+                        </div>
+                    </label>
+                    <label class="cursor-pointer relative">
+                        <input type="radio" name="stock-action" value="deduct" class="peer sr-only">
+                        <div
+                            class="text-sm font-bold text-center py-2.5 rounded-lg peer-checked:bg-white peer-checked:shadow-sm peer-checked:text-red-500 text-gray-500 transition-all select-none">
+                            අඩු (-)
+                        </div>
+                    </label>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2 mt-2">ප්‍රමාණය</label>
+                    <input type="number" id="stock-qty" required min="1"
+                        class="w-full px-4 py-3 border border-gray-300 rounded-xl text-lg font-bold text-center focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
+                        placeholder="0">
+                </div>
+                <div class="pt-2 flex justify-end gap-3">
+                    <button type="submit"
+                        class="w-full py-3 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition-all active:scale-95 flex justify-center items-center gap-2">
+                        <i data-lucide="package-check" class="w-5 h-5"></i> තොග යාවත්කාලීන කරන්න
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Stock History Modal -->
+    <div id="stock-history-modal"
+        class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 hidden flex justify-center py-10 overflow-auto opacity-0 transition-opacity duration-300">
+        <div
+            class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden m-auto transform scale-95 transition-transform duration-300">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                <div>
+                    <h3 class="text-xl font-bold text-gray-900 flex items-center gap-2"><i data-lucide="history"
+                            class="w-5 h-5 text-indigo-500"></i> තොග ඉතිහාසය (Stock Movement)</h3>
+                    <p id="history-product-name"
+                        class="text-sm font-semibold text-indigo-600 mt-1 bg-indigo-50 inline-block px-2 py-0.5 rounded">
+                    </p>
+                </div>
+                <button type="button" onclick="closeStockHistoryModal()"
+                    class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-0 overflow-x-auto max-h-[60vh] overflow-y-auto custom-scrollbar">
+                <table class="w-full text-left whitespace-nowrap text-sm">
+                    <thead class="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
+                        <tr>
+                            <th class="px-6 py-3 font-semibold text-gray-500 text-xs uppercase">දිනය සහ වේලාව</th>
+                            <th class="px-6 py-3 font-semibold text-gray-500 text-xs uppercase">සිදුවීම (Event)</th>
+                            <th class="px-6 py-3 font-semibold text-gray-500 text-xs uppercase text-center">පෙර තොගය
+                            </th>
+                            <th class="px-6 py-3 font-semibold text-gray-500 text-xs uppercase text-center">වෙනස
+                                (In/Out)</th>
+                            <th class="px-6 py-3 font-semibold text-gray-900 text-xs uppercase text-center bg-gray-50">
+                                නව තොගය</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stock-history-body" class="divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+            <div class="p-4 border-t border-gray-100 bg-gray-50 flex justify-end">
+                <button onclick="closeStockHistoryModal()"
+                    class="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-600 bg-white shadow-sm border border-gray-200">වහන්න</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sale Details Modal -->
+    <div id="sale-details-modal"
+        class="fixed inset-0 bg-gray-900/80 backdrop-blur-sm z-50 hidden flex justify-center sm:items-center p-4 overflow-auto opacity-0 transition-opacity duration-300">
+        <div class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300"
+            id="sale-details-content">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2"><i data-lucide="receipt"
+                        class="w-6 h-6 text-pink-500"></i> බිල්පත් විස්තර (Invoice Details)</h3>
+                <button onclick="closeSaleDetailsModal()"
+                    class="text-gray-400 hover:text-gray-600 bg-white p-2 rounded-full shadow-sm border border-gray-200"><i
+                        data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <div class="p-6 overflow-y-auto max-h-[70vh] custom-scrollbar">
+                <!-- Data goes here via JS -->
+                <div id="sd-modal-body"></div>
+            </div>
+
+            <div class="p-5 border-t border-gray-100 bg-gray-50 flex justify-end gap-3 rounded-b-3xl">
+                <button onclick="closeSaleDetailsModal()"
+                    class="px-5 py-2.5 rounded-xl font-bold text-sm text-gray-600 bg-white border border-gray-300 hover:bg-gray-50 shadow-sm transition-all focus:outline-none">වහන්න
+                    (Close)</button>
+                <button id="sd-print-btn"
+                    class="px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-pink-600 hover:bg-pink-700 shadow flex items-center gap-2 transition-all focus:outline-none"><i
+                        data-lucide="printer" class="w-4 h-4"></i> මුද්‍රණය (Print)</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Receipt Modal -->
+    <div id="receipt-modal"
+        class="fixed inset-0 bg-gray-900/80 backdrop-blur-sm z-50 hidden flex justify-center sm:items-center py-10 overflow-auto opacity-0 transition-opacity duration-300 px-4">
+        <div class="bg-white w-full max-w-[80mm] shadow-2xl overflow-hidden m-auto relative transform scale-95 transition-transform duration-300 transition-all"
+            id="receipt-print-area">
+            <div class="p-6 font-mono text-sm text-gray-800" id="receipt-content-area">
+                <!-- Header -->
+                <div class="text-center mb-4">
+                    <h2 class="text-xl font-bold font-sans uppercase tracking-widest text-black">FrostBite</h2>
+                    <p class="text-[10px] mt-0.5 text-black font-bold uppercase tracking-wide">Ice Cream Distributor</p>
+                    <p class="text-[10px] text-gray-500 mt-2">Tel: 011-2345678</p>
+                </div>
+
+                <div class="border-t-[1.5px] border-dashed border-gray-400 my-3"></div>
+
+                <!-- Meta Info -->
+                <div class="text-[11px] space-y-1 mb-3">
+                    <div class="flex justify-between"><span class="text-gray-500">දිනය/වේලාව:</span><span
+                            id="receipt-date" class="font-bold"></span></div>
+                    <div class="flex justify-between"><span class="text-gray-500">බිල්පත් අංකය:</span><span
+                            id="receipt-invoice-no" class="font-bold"></span></div>
+                    <div class="flex justify-between align-top"><span class="text-gray-500">වෙළඳසැල/නම:</span><span
+                            id="receipt-customer-name"
+                            class="font-bold text-right ml-2 break-words max-w-[120px] pb-1"></span></div>
+                    <div class="flex justify-between"><span class="text-gray-500">වට්ටම (Discount):</span><span
+                            id="receipt-discount" class="font-bold text-pink-600"></span></div>
+                </div>
+
+                <div class="border-t-[1.5px] border-dashed border-gray-400 my-3"></div>
+                <!-- Items Table -->
+                <table class="w-full text-[11px] mb-3">
+                    <thead>
+                        <tr class="border-b-[1.5px] border-gray-400">
+                            <th class="py-1 text-left font-bold uppercase">Item</th>
+                            <th class="py-1 text-right font-bold uppercase w-12 text-center">Qty</th>
+                            <th class="py-1 text-right font-bold uppercase">Rate</th>
+                            <th class="py-1 text-right font-bold uppercase">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="receipt-items"></tbody>
+                </table>
+                <div class="border-t-[1.5px] border-dashed border-gray-400 my-3"></div>
+
+                <!-- Totals -->
+                <div class="flex justify-between font-bold text-sm mb-1">
+                    <span>එකතුව (Total)</span><span id="receipt-total" class="text-base text-black">Rs 0.00</span>
+                </div>
+                <div class="border-t-[1.5px] border-dashed border-gray-400 my-2"></div>
+                <div class="text-[11px] space-y-1 font-medium">
+                    <div class="flex justify-between"><span class="text-gray-500">ගෙවීම (Cash):</span><span
+                            id="receipt-cash"></span></div>
+                    <div class="flex justify-between"><span class="text-gray-500">ගෙවීම (Card):</span><span
+                            id="receipt-card"></span></div>
+                    <div class="flex justify-between text-xs font-bold mt-1"><span class="text-gray-800">ණය / ඉතිරිය
+                            (Due/Change):</span><span id="receipt-credit" class="text-black"></span></div>
+                </div>
+
+                <div id="receipt-savings"
+                    class="text-center text-[10px] font-bold mt-4 p-1.5 border border-dashed border-gray-400 rounded bg-gray-50 hidden">
+                    Dealer margin guaranteed.</div>
+
+                <div class="mt-8 text-center text-[11px]">
+                    <p class="font-bold italic">ස්තූතියි! නැවත එන්න.</p>
+                </div>
+            </div>
+
+            <div class="bg-gray-100 p-4 border-t border-gray-200 flex justify-end gap-3 print:hidden">
+                <button onclick="closeReceiptModal()"
+                    class="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 bg-white border border-gray-300">වහන්න
+                    (Close)</button>
+                <button onclick="window.print()"
+                    class="px-5 py-2 rounded-lg text-sm font-bold text-white bg-black flex items-center gap-2"><i
+                        data-lucide="printer" class="w-4 h-4"></i> මුද්‍රණය</button>
+            </div>
+        </div>
+
+        <!-- Deleted Products (Archive) Modal -->
+        <div id="deleted-products-modal"
+            class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 hidden flex justify-center items-center opacity-0 transition-opacity duration-300">
+            <div
+                class="bg-white w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300 flex flex-col h-[80vh]">
+                <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50 shrink-0">
+                    <div class="flex items-center gap-4">
+                        <h3 class="text-xl font-bold text-gray-900 flex items-center gap-2">
+                            <i data-lucide="archive-restore" class="w-6 h-6 text-pink-600"></i> මැකී ගිය දේවල් (Archive)
+                        </h3>
+                        <button type="button" onclick="recoverOldDeletedProducts()"
+                            class="bg-indigo-100 text-indigo-700 hover:bg-indigo-200 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-200 transition-colors shadow-sm flex items-center gap-1.5 hidden sm:flex"
+                            title="කලින් සම්පූර්ණයෙන්ම මැකී ගිය දත්ත විකුණුම් වාර්තා හරහා සොයාගෙන නැවත ලබාගන්න">
+                            <i data-lucide="search" class="w-3.5 h-3.5"></i> කලින් දත්ත සොයන්න
+                        </button>
+                    </div>
+                    <button type="button" onclick="closeDeletedProductsModal()"
+                        class="text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-200">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <div class="p-0 overflow-y-auto flex-1 bg-gray-50/50">
+                    <table class="w-full text-left whitespace-nowrap">
+                        <thead class="bg-gray-100 border-b border-gray-200 sticky top-0 z-10 shadow-sm">
+                            <tr>
+                                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                    නිෂ්පාදනය</th>
+                                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">කල්
+                                    ඉකුත් වීම</th>
+                                <th
+                                    class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right">
+                                    ක්‍රියා (Action)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="deleted-products-table-body" class="divide-y divide-gray-100 text-sm bg-white">
+                            <!-- Deleted items populated here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="toast-container" class="fixed bottom-6 right-6 z-[60] flex flex-col gap-3"></div>
+
+        <style>
+            @media print {
+                body * {
+                    visibility: hidden;
+                }
+
+                #receipt-print-area,
+                #receipt-print-area * {
+                    visibility: visible !important;
+                }
+
+                #receipt-print-area {
+                    position: absolute;
+                    left: 0;
+                    top: 0;
+                    width: 100%;
+                    box-shadow: none;
+                    margin: 0;
+                    padding: 0;
+                }
+
+                .print\:hidden {
+                    display: none !important;
+                }
+
+                @page {
+                    margin: 0;
+                    size: auto;
+                }
+
+                body {
+                    margin: 0;
+                    padding: 0;
+                }
+            }
+
+            @media print and (min-width: 100mm) {
+                .invoice-mode {
+                    padding: 5mm !important;
+                    max-width: 100% !important;
+                    border: none !important;
+                    box-shadow: none !important;
+                }
+            }
+        </style>
+    
+    <!-- Scripts -->
+    <script src="app.js"></script>
+    <script src="seed.js"></script>
+
+    <!-- PWA Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('PWA Service Worker registered.', reg.scope))
+                    .catch(err => console.error('PWA SW Registration failed:', err));
+            });
+        }
+    </script>
+</body>
+
+</html>
